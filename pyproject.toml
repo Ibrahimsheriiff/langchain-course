@@ -1,18 +1,40 @@
 [project]
 name = "langchain-course"
 version = "0.1.0"
-description = "Add your description here"
+description = "LangChain course project"
 readme = "README.md"
 requires-python = ">=3.11"
+
 dependencies = [
+    "beautifulsoup4",
     "black>=25.1.0",
+    "tiktoken",
+    "openai",
+    "unstructured",
+    "nltk",
+    "fastapi",
+    "jinja2",
+    "uvicorn",
+    "streamlit",
+    "streamlit-chat",
+    "tqdm",
     "isort>=6.0.1",
     "langchain>=0.3.27",
     "langchain-community>=0.3.27",
     "langchain-anthropic>=0.3.31",
-    "langchain-pinecone>=0.2.11",
     "langchainhub>=0.1.21",
+    "firecrawl-py",
+    "langsmith",
+    "pillow",
+    "langchain-tavily",
+    "langchain-pinecone>=0.2.11",
+    "certifi",
+    "langchain-chroma",
     "python-dotenv>=1.1.1",
-    "langchain-google-genai>=4.2.5",
-    "google-generativeai>=0.8.6",
+    "langchain-text-splitters>=1.1.2",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel",
 ]
