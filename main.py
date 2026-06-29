@@ -1,66 +1,69 @@
-from typing import Any, Dict, List
+from typing import TypedDict, Annotated
+from dotenv import load_dotenv
 
-import streamlit as st
-
-from backend.core import run_llm
-
-
-def _format_sources(context_docs: List[Any]) -> List[str]:
-    return [
-        str((meta.get("source") or "Unknown"))
-        for doc in (context_docs or [])
-        if (meta := (getattr(doc, "metadata", None) or {})) is not None
-    ]
+load_dotenv()
+from langchain_core.messages import BaseMessage, HumanMessage
+from langgraph.graph import END, StateGraph
+from langgraph.graph.message import add_messages
+from chains import generate_chain, reflect_chain
 
 
-st.set_page_config(page_title="LangChain Documentation Helper", layout="centered")
-st.title("LangChain Documentation Helper")
+class MessageGraph(TypedDict):
+    messages: Annotated[list[BaseMessage], add_messages]
 
-with st.sidebar:
-    st.subheader("Session")
-    if st.button("Clear chat", use_container_width=True):
-        st.session_state.pop("messages", None)
-        st.rerun()
 
-if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {
-            "role": "assistant",
-            "content": "Ask me anything about LangChain docs. I’ll retrieve relevant context and cite sources.",
-            "sources": [],
-        }
-    ]
+REFLECT = "reflect"
+GENERATE = "generate"
 
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-        if msg.get("sources"):
-            with st.expander("Sources"):
-                for s in msg["sources"]:
-                    st.markdown(f"- {s}")
 
-prompt = st.chat_input("Ask a question about LangChain…")
-if prompt:
-    st.session_state.messages.append({"role": "user", "content": prompt, "sources": []})
-    with st.chat_message("user"):
-        st.markdown(prompt)
+def generation_node(state: MessageGraph):
+    return {"messages": [generate_chain.invoke({"messages": state["messages"]})]}
 
-    with st.chat_message("assistant"):
-        try:
-            with st.spinner("Retrieving docs and generating answer…"):
-                result: Dict[str, Any] = run_llm(prompt)
-                answer = str(result.get("answer", "")).strip() or "(No answer returned.)"
-                sources = _format_sources(result.get("context", []))
 
-            st.markdown(answer)
-            if sources:
-                with st.expander("Sources"):
-                    for s in sources:
-                        st.markdown(f"- {s}")
+def reflection_node(state: MessageGraph):
+    res = reflect_chain.invoke({"messages": state["messages"]})
+    return {"messages": [HumanMessage(content=res.content)]}
 
-            st.session_state.messages.append(
-                {"role": "assistant", "content": answer, "sources": sources}
+
+builder = StateGraph(state_schema=MessageGraph)
+builder.add_node(GENERATE, generation_node)
+builder.add_node(REFLECT, reflection_node)
+builder.set_entry_point(GENERATE)
+
+def should_continue(state: MessageGraph):
+    if len(state["messages"]) > 6:
+        return END
+    return REFLECT
+
+
+builder.add_conditional_edges(GENERATE, should_continue)
+builder.add_edge(REFLECT, GENERATE)
+
+graph = builder.compile()
+print(graph.get_graph().draw_mermaid())
+
+
+
+
+
+if __name__ == '__main__':
+    print("hello ibby")
+    inputs = {
+        "messages": [
+            HumanMessage(
+                content="""Make this tweet better:"
+                                    @LangChainAI
+            — newly Tool Calling feature is seriously underrated.
+
+            After a long wait, it's  here- making the implementation of agents across different models with function calling - super easy.
+
+            Made a video covering their newest blog post
+
+                                  """
             )
-        except Exception as e:
-            st.error("Failed to generate a response.")
-            st.exception(e)
+        ]
+    }
+    response = graph.invoke(inputs)
+    print(response)
+
+
